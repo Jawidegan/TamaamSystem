@@ -1,0 +1,12 @@
+{% extends 'main/main_page.html' %}
+{% block content %}
+<div class="container mt-4">
+    <h3>Update Product: {{ product.name }}</h3>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn btn-primary">Update</button>
+        <a href="{% url 'product_list' %}" class="btn btn-secondary">Back to Products</a>
+    </form>
+</div>
+{% endblock %}

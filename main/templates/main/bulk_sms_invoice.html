@@ -1,0 +1,56 @@
+{% extends 'main/main_page.html' %}
+{% block content %}
+<style>
+  .sms-container { max-width: 900px; margin: 40px auto; background: #fff; border-radius: 12px; box-shadow: 0 4px 24px rgba(0,0,0,0.07); border: 1px solid #e3e6ea; padding: 30px; }
+  .sms-header { margin-bottom: 30px; text-align: center; }
+  .sms-header h2 { font-weight: 600; color: #222; }
+  .sms-table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
+  .sms-table th, .sms-table td { padding: 12px 16px; border: 1px solid #e3e6ea; text-align: left; }
+  .sms-table th { background: #f8f9fa; font-weight: 600; }
+  .sms-table tr:nth-child(even) { background: #f6f6f6; }
+  .btn-send-sms { background: #222; color: #fff; border: none; padding: 10px 22px; border-radius: 8px; cursor: pointer; font-size: 15px; transition: background 0.3s; }
+  .btn-send-sms:hover { background: #444; }
+  .alert-success { color: #155724; background: #d4edda; border: 1px solid #c3e6cb; border-radius: 8px; padding: 10px 16px; margin-bottom: 20px; }
+</style>
+<div class="sms-container">
+  <div class="sms-header">
+    <h2>Bulk SMS Invoice</h2>
+    <p class="text-muted">Customers with Outstanding Dues</p>
+  </div>
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert-success">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <table class="sms-table">
+      <thead>
+        <tr>
+          <th>Customer Name</th>
+          <th>Phone</th>
+          <th>Due Balance</th>
+          <th>Select</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in sms_customers %}
+        <tr>
+          <td>{{ row.CustomerName }}</td>
+          <td>{{ row.Tel }}</td>
+          <td>{{ row.DueBalance }}</td>
+          <td><input type="checkbox" name="selected_customers" value="{{ row.CustomerID }}"></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="text-center">No customers with outstanding dues.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div style="text-align:center;">
+      <button type="submit" class="btn-send-sms">Process SMS Notification</button>
+      <a href="?export=excel" class="btn btn-success ms-2">Export to Excel</a>
+      <a href="?export=pdf" class="btn btn-danger ms-2">Export to PDF</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

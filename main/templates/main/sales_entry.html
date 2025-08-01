@@ -1,0 +1,232 @@
+{% extends 'main/main_page.html' %}
+{% load static %}
+
+
+{% block content %}
+
+
+<div class="container-fluid mt-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow-sm w-100">
+                <div class="card-body p-4">
+                    {% if messages %}
+                      {% for message in messages %}
+                        {% if forloop.first %}
+                          <div class="alert alert-success alert-dismissible fade show mb-4" role="alert">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                          </div>
+                        {% endif %}
+                      {% endfor %}
+                    {% endif %}
+                    <h3 class="mb-4 text-center">New Sale</h3>
+                    <form method="post" id="sales-form" autocomplete="off">
+                        {% csrf_token %}
+                        <div class="row g-3 mb-4 p-3 bg-light rounded border align-items-end">
+                            <div class="col-md-4 mb-2 mb-md-0">
+                                <label for="customer_select" class="form-label fw-semibold">Select Customer</label>
+                                <select name="customer_select" id="customer_select" class="form-select">
+                                    <option value="">-- New Customer --</option>
+                                    {% for c in customers %}
+                                        <option value="{{ c.CustomerID }}" {% if sale_form.customer_select.value == c.CustomerID %}selected{% endif %}>{{ c.CustomerName }} ({{ c.Tel }})</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-4 mb-2 mb-md-0">
+                                <label for="id_customer_name" class="form-label fw-semibold">Customer Name</label>
+                                <input type="text" name="customer_name" class="form-control" id="id_customer_name" value="{{ sale_form.customer_name.value|default:'' }}">
+                            </div>
+                            <div class="col-md-2 mb-2 mb-md-0">
+                                <label for="id_customer_tel" class="form-label fw-semibold">Customer Tel</label>
+                                <input type="text" name="customer_tel" class="form-control" id="id_customer_tel" value="{{ sale_form.customer_tel.value|default:'' }}">
+                            </div>
+                            <div class="col-md-2">
+                                <label for="id_payment_method" class="form-label fw-semibold">Payment Method</label>
+                                <select name="payment_method" class="form-select" id="id_payment_method">
+                                    {% for value, label in sale_form.payment_method.field.choices %}
+                                        <option value="{{ value }}" {% if sale_form.payment_method.value == value %}selected{% endif %}>{{ label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                        <script id="customer-list" type="application/json">{{ customers|json_script:"customer-list-data" }}</script>
+                        <script>
+                        // Auto-fill name/tel when customer is selected
+                        document.addEventListener('DOMContentLoaded', function() {
+                            const customerSelect = document.getElementById('customer_select');
+                            const nameInput = document.getElementById('id_customer_name');
+                            const telInput = document.getElementById('id_customer_tel');
+                            const customerArr = JSON.parse(document.getElementById('customer-list').textContent);
+                            customerSelect.addEventListener('change', function() {
+                                const selected = customerArr.find(c => String(c.CustomerID) === this.value);
+                                if (selected) {
+                                    nameInput.value = selected.CustomerName;
+                                    telInput.value = selected.Tel;
+                                    nameInput.readOnly = true;
+                                    telInput.readOnly = true;
+                                } else {
+                                    nameInput.value = '';
+                                    telInput.value = '';
+                                    nameInput.readOnly = false;
+                                    telInput.readOnly = false;
+                                }
+                            });
+                        });
+                        </script>
+                        <hr>
+                        <h5 class="mb-3">Sale Items</h5>
+                        <div class="table-responsive mb-2">
+                            <table class="table table-bordered align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Product</th>
+                                        <th>Unit price</th>
+                                        <th>Quantity</th>
+                                        <th>Selling price</th>
+                                        <th>Discount</th>
+                                        <th>Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="formset-area">
+                                    {{ formset.management_form }}
+                                    {% for form in formset %}
+                                    <tr class="sale-item-form">
+                                        <td>{{ form.product }}</td>
+                                        <td>{{ form.unit_price }}</td>
+                                        <td>{{ form.quantity }}</td>
+                                        <td>{{ form.selling_price }}</td>
+                                        <td>{{ form.discount }}</td>
+                                        <td>{{ form.total }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="mb-3">
+                            <button type="button" class="btn btn-outline-secondary" id="add-item">Add Item</button>
+                        </div>
+                        <div class="mb-3 text-end">
+                            <label class="form-label fw-bold">Grand Total:</label>
+                            <span id="grand-total" class="fs-5 ms-2">0.00</span>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-lg w-100 mt-3">Process Transaction</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{ products|json_script:"product-prices-data" }}
+<script>
+// Get product prices for dynamic unit price display
+const productPricesArr = JSON.parse(document.getElementById('product-prices-data').textContent);
+// Convert array to object: {id: price, ...}
+const productPrices = {};
+if (Array.isArray(productPricesArr)) {
+    productPricesArr.forEach(function(p) {
+        productPrices[p.id] = parseFloat(p.price);
+    });
+}
+
+function updateUnitPriceAndTotal(row) {
+    let productSelect = row.querySelector('[name$="-product"]');
+    // If not found, try to find a select inside the first cell (Django widget)
+    if (!productSelect) {
+        const firstCell = row.querySelector('td');
+        if (firstCell) productSelect = firstCell.querySelector('select');
+    }
+    const unitPriceInput = row.querySelector('[name$="-unit_price"]');
+    const qtyInput = row.querySelector('[name$="-quantity"]');
+    const sellingPriceInput = row.querySelector('[name$="-selling_price"]');
+    const discountInput = row.querySelector('[name$="-discount"]');
+    const totalInput = row.querySelector('[name$="-total"]');
+
+
+    function setUnitPrice() {
+        const key = String(productSelect.value);
+        // Debug: log the select and productPrices
+        // console.log('Product select:', productSelect, 'value:', key, 'productPrices:', productPrices);
+        if (key && productPrices.hasOwnProperty(key)) {
+            const price = productPrices[key];
+            unitPriceInput.readOnly = false;
+            unitPriceInput.value = price.toFixed(2);
+            unitPriceInput.readOnly = true;
+            if (!sellingPriceInput.value) sellingPriceInput.value = price.toFixed(2);
+        } else {
+            unitPriceInput.readOnly = false;
+            unitPriceInput.value = '';
+            unitPriceInput.readOnly = true;
+            if (!sellingPriceInput.value) sellingPriceInput.value = '';
+        }
+        calculateTotal();
+    }
+
+
+    if (productSelect) {
+        productSelect.addEventListener('change', setUnitPrice);
+        productSelect.addEventListener('input', setUnitPrice);
+        // Autofill unit price on page load (for initial value)
+        setTimeout(setUnitPrice, 0);
+    }
+
+    // Update total on quantity, selling price, discount change
+    [qtyInput, sellingPriceInput, discountInput].forEach(input => {
+        input.addEventListener('input', calculateTotal);
+    });
+
+    function calculateTotal() {
+        const qty = parseFloat(qtyInput.value) || 0;
+        const price = parseFloat(sellingPriceInput.value) || 0;
+        const discount = parseFloat(discountInput.value) || 0;
+        const total = (qty * price) - discount;
+        totalInput.value = total.toFixed(2);
+        updateGrandTotal();
+    }
+}
+
+function updateGrandTotal() {
+    let grand = 0;
+    document.querySelectorAll('[name$="-total"]').forEach(input => {
+        grand += parseFloat(input.value) || 0;
+    });
+    document.getElementById('grand-total').textContent = grand.toFixed(2);
+}
+
+// Initialize all rows
+function initRows() {
+    document.querySelectorAll('.sale-item-form').forEach(row => {
+        updateUnitPriceAndTotal(row);
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    initRows();
+    document.getElementById('add-item').addEventListener('click', function() {
+        // Clone the last form row
+        const formsetArea = document.getElementById('formset-area');
+        const forms = formsetArea.querySelectorAll('.sale-item-form');
+        const lastForm = forms[forms.length - 1];
+        const newForm = lastForm.cloneNode(true);
+        // Clear values
+        newForm.querySelectorAll('input, select').forEach(input => {
+            if (input.type === 'number' || input.type === 'text') input.value = '';
+            if (input.tagName === 'SELECT') input.selectedIndex = 0;
+        });
+        // Update form index
+        const totalForms = document.getElementById('id_form-TOTAL_FORMS');
+        const idx = parseInt(totalForms.value);
+        newForm.innerHTML = newForm.innerHTML.replaceAll(/form-(\d+)-/g, `form-${idx}-`);
+        totalForms.value = idx + 1;
+        formsetArea.appendChild(newForm);
+        updateUnitPriceAndTotal(newForm);
+        // Ensure unit price is set for the new row
+        const productSelect = newForm.querySelector('[name$="-product"]');
+        if (productSelect) {
+            productSelect.dispatchEvent(new Event('change'));
+        }
+    });
+});
+</script>
+{% endblock %}

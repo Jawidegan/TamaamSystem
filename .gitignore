@@ -1,0 +1,23 @@
+# Django/Python
+*.pyc
+__pycache__/
+db.sqlite3
+*.sqlite3
+.env
+*.log
+/static/
+/media/
+.DS_Store
+*.pot
+*.py[cod]
+*.swp
+*.swo
+.idea/
+.vscode/
+*.bak
+*.tmp
+node_modules/
+.env.*
+/secrets/
+# VSCode
+.history/
