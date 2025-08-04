@@ -10,6 +10,7 @@
                     <th>Name</th>
                     <th>Tel</th>
                     <th>Description</th>
+                    <th>Action</th>
                 </tr>
             </thead>
             <tbody>
@@ -19,10 +20,13 @@
                     <td>{{ supplier.SupplierName }}</td>
                     <td>{{ supplier.Tel }}</td>
                     <td>{{ supplier.Description }}</td>
+                    <td>
+                        <a href="{% url 'supplier_update' supplier.SupplierID %}" class="btn btn-sm btn-primary">Edit</a>
+                    </td>
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="4" class="text-center">No suppliers found.</td>
+                    <td colspan="5" class="text-center">No suppliers found.</td>
                 </tr>
                 {% endfor %}
             </tbody>

@@ -18,7 +18,6 @@ class PaymentForm(forms.Form):
             ('jeeb', 'Jeeb'),
             ('edahab', 'Edahab'),
             ('cash', 'Cash'),
-            ('ar', 'AR (Post Payment)'),
         ],
         required=True,
         label='Payment Method'

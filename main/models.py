@@ -90,6 +90,10 @@ class Transaction(models.Model):
 
 
 class Product(models.Model):
+    user = models.ForeignKey('auth.User', null=True, blank=True,
+                             on_delete=models.SET_NULL, related_name='created_products')
+    last_updated_by = models.ForeignKey(
+        'auth.User', null=True, blank=True, on_delete=models.SET_NULL, related_name='updated_products')
     name = models.CharField(max_length=255)
     description = models.TextField(blank=True)
     price = models.DecimalField(max_digits=10, decimal_places=2)
@@ -103,6 +107,10 @@ class Product(models.Model):
 
 # Purchase models
 class Purchase(models.Model):
+    user = models.ForeignKey('auth.User', null=True, blank=True,
+                             on_delete=models.SET_NULL, related_name='created_purchases')
+    last_updated_by = models.ForeignKey(
+        'auth.User', null=True, blank=True, on_delete=models.SET_NULL, related_name='updated_purchases')
     supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT)
     date = models.DateTimeField(auto_now_add=True)
     total_amount = models.DecimalField(
@@ -113,6 +121,10 @@ class Purchase(models.Model):
 
 
 class PurchaseItem(models.Model):
+    user = models.ForeignKey('auth.User', null=True, blank=True,
+                             on_delete=models.SET_NULL, related_name='created_purchaseitems')
+    last_updated_by = models.ForeignKey(
+        'auth.User', null=True, blank=True, on_delete=models.SET_NULL, related_name='updated_purchaseitems')
     purchase = models.ForeignKey(
         Purchase, related_name='items', on_delete=models.CASCADE)
     product = models.ForeignKey(Product, on_delete=models.PROTECT)
@@ -127,6 +139,10 @@ class PurchaseItem(models.Model):
 # Sales models
 
 class Sale(models.Model):
+    last_updated_by = models.ForeignKey(
+        'auth.User', null=True, blank=True, on_delete=models.SET_NULL, related_name='updated_sales')
+    user = models.ForeignKey('auth.User', null=True,
+                             blank=True, on_delete=models.SET_NULL)
     TRANSACTION_TYPE_CHOICES = [
         ('cash', 'Cash'),
         ('rent', 'Rent'),
@@ -154,6 +170,10 @@ class Sale(models.Model):
 
 
 class SaleItem(models.Model):
+    user = models.ForeignKey('auth.User', null=True, blank=True,
+                             on_delete=models.SET_NULL, related_name='created_saleitems')
+    last_updated_by = models.ForeignKey(
+        'auth.User', null=True, blank=True, on_delete=models.SET_NULL, related_name='updated_saleitems')
     sale = models.ForeignKey(Sale, related_name='items',
                              on_delete=models.CASCADE)
     product = models.ForeignKey(Product, on_delete=models.PROTECT)

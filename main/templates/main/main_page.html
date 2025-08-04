@@ -317,36 +317,32 @@
             
             <div class="card border-0 shadow-sm">
                 <div class="card-body">
-                    <h5 class="card-title">Recent Activity</h5>
+                    <h5 class="card-title">Recent Sales</h5>
                     <div class="table-responsive">
                         <table class="table table-hover">
                             <thead>
                                 <tr>
                                     <th>Date</th>
-                                    <th>Activity</th>
+                                    <th>Product</th>
+                                    <th>Amount Sold</th>
                                     <th>User</th>
-                                    <th>Status</th>
+                                    <th>Customer Name</th>
+                                    <th>Customer Tel</th>
                                 </tr>
                             </thead>
                             <tbody>
+                                {% for sale in recent_sales %}
                                 <tr>
-                                    <td>Today, 10:45 AM</td>
-                                    <td>New order #1245</td>
-                                    <td>Customer</td>
-                                    <td><span class="badge bg-success">Completed</span></td>
+                                    <td>{{ sale.date|date:"Y-m-d H:i" }}</td>
+                                    <td>{{ sale.product_name }}</td>
+                                    <td>{{ sale.amount_sold|floatformat:2 }}</td>
+                                    <td>{{ sale.user }}</td>
+                                    <td>{{ sale.customer_name }}</td>
+                                    <td>{{ sale.customer_tel }}</td>
                                 </tr>
-                                <tr>
-                                    <td>Today, 09:30 AM</td>
-                                    <td>Product updated</td>
-                                    <td>Admin</td>
-                                    <td><span class="badge bg-primary">Processed</span></td>
-                                </tr>
-                                <tr>
-                                    <td>Yesterday, 04:15 PM</td>
-                                    <td>Inventory alert</td>
-                                    <td>System</td>
-                                    <td><span class="badge bg-warning">Pending</span></td>
-                                </tr>
+                                {% empty %}
+                                <tr><td colspan="5" class="text-center">No recent sales.</td></tr>
+                                {% endfor %}
                             </tbody>
                         </table>
                     </div>

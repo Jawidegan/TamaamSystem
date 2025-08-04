@@ -2,8 +2,8 @@ from django.urls import path
 
 
 from . import views
-
 from .views import product_balance_report
+from .views_supplier import supplier_update
 
 urlpatterns = [
     path('', views.home, name='home'),
@@ -25,6 +25,7 @@ urlpatterns = [
          name='product_balance_report'),
     path('suppliers/add/', views.supplier_add, name='supplier_add'),
     path('suppliers/', views.supplier_list, name='supplier_list'),
+    path('suppliers/update/<int:pk>/', supplier_update, name='supplier_update'),
     path('customers/add/', views.customer_add, name='customer_add'),
     path('customers/', views.customer_list, name='customer_list'),
     path('payments/', views.payment_process, name='payment_process'),

@@ -317,6 +317,11 @@ def sales_entry(request):
         sale_form = SaleForm(request.POST)
         formset = SaleItemFormSet(request.POST)
         insufficient_balance = None
+        customer_select = request.POST.get('customer_select')
+        customer_name = sale_form.cleaned_data.get(
+            'customer_name', '').strip() if sale_form.is_valid() else ''
+        customer_tel = sale_form.cleaned_data.get(
+            'customer_tel', '').strip() if sale_form.is_valid() else ''
         if sale_form.is_valid() and formset.is_valid():
             # Check product balances before processing
             for form in formset:
@@ -332,16 +337,37 @@ def sales_entry(request):
                 with transaction.atomic():
                     sale = sale_form.save(commit=False)
                     sale.total_amount = 0
-                    sale.customer_tel = sale_form.cleaned_data.get(
-                        'customer_tel', '')
                     sale.payment_method = sale_form.cleaned_data.get(
                         'payment_method', 'cash')
+                    # Determine customer object and info
+                    if customer_select:
+                        # Existing customer selected
+                        try:
+                            customer_obj = Customer.objects.get(
+                                pk=customer_select)
+                            sale.customer_name = customer_obj.CustomerName
+                            sale.customer_tel = customer_obj.Tel
+                        except Customer.DoesNotExist:
+                            customer_obj = Customer.objects.create(
+                                CustomerName=customer_name, Tel=customer_tel)
+                            sale.customer_name = customer_name
+                            sale.customer_tel = customer_tel
+                    else:
+                        # New customer
+                        customer_obj, _ = Customer.objects.get_or_create(
+                            CustomerName=customer_name, Tel=customer_tel)
+                        sale.customer_name = customer_name
+                        sale.customer_tel = customer_tel
+                    sale.user = request.user
+                    sale.last_updated_by = request.user
                     sale.save()
                     total = 0
                     for form in formset:
                         if form.cleaned_data and not form.cleaned_data.get('DELETE', False):
                             item = form.save(commit=False)
                             item.sale = sale
+                            item.user = request.user
+                            item.last_updated_by = request.user
                             item.save()
                             # Update product balance
                             product = item.product
@@ -356,10 +382,6 @@ def sales_entry(request):
                             )
                             total += item.total
                             # Create Transaction record
-                            customer_obj, _ = Customer.objects.get_or_create(
-                                CustomerName=sale.customer_name,
-                                Tel=sale.customer_tel
-                            )
                             if sale.payment_method == 'ar':
                                 # AR: Only Credit, invoice due, not paid
                                 Transaction.objects.create(
@@ -596,11 +618,33 @@ def main_page(request):
     product_balance = Product.objects.aggregate(
         total=Sum('balance'))['total'] or 0
 
+    # Get latest 3 sales (with product, amount, user, customer name, tel)
+    from django.contrib.auth.models import User
+    from .models import SaleItem, Customer
+    recent_sales = []
+    latest_sales = Sale.objects.order_by('-date')[:3]
+    for sale in latest_sales:
+        items = sale.items.all()
+        for item in items:
+            recent_sales.append({
+                'date': sale.date,
+                'product_name': item.product.name,
+                'amount_sold': item.total,
+                'user': sale.user.username if sale.user else 'N/A',
+                'customer_name': sale.customer_name or 'N/A',
+                'customer_tel': sale.customer_tel or 'N/A',
+            })
+            if len(recent_sales) >= 3:
+                break
+        if len(recent_sales) >= 3:
+            break
+
     context = {
         'total_products': total_products,
         'total_sales_amount': total_sales_amount,
         'total_purchase_amount': total_purchase_amount,
         'product_balance': product_balance,
+        'recent_sales': recent_sales,
     }
     return render(request, 'main/main_page.html', context)
 
@@ -611,7 +655,10 @@ def product_register(request):
     if request.method == 'POST':
         form = ProductForm(request.POST)
         if form.is_valid():
-            form.save()
+            product = form.save(commit=False)
+            product.user = request.user
+            product.last_updated_by = request.user
+            product.save()
             messages.success(request, 'Product registered successfully!')
             return redirect('product_list')
     else:
@@ -633,7 +680,9 @@ def product_update(request, pk):
     if request.method == 'POST':
         form = ProductUpdateForm(request.POST, instance=product)
         if form.is_valid():
-            form.save()
+            product = form.save(commit=False)
+            product.last_updated_by = request.user
+            product.save()
             messages.success(request, 'Product updated successfully!')
             return redirect('product_list')
     else:
@@ -673,6 +722,8 @@ def purchase_entry(request):
         if purchase_form.is_valid() and formset.is_valid():
             with transaction.atomic():
                 purchase = purchase_form.save(commit=False)
+                purchase.user = request.user
+                purchase.last_updated_by = request.user
                 purchase.total_amount = 0
                 purchase.save()
                 total = 0
@@ -680,6 +731,8 @@ def purchase_entry(request):
                     if form.cleaned_data and not form.cleaned_data.get('DELETE', False):
                         item = form.save(commit=False)
                         item.purchase = purchase
+                        item.user = request.user
+                        item.last_updated_by = request.user
                         item.total = item.quantity * item.price
                         item.save()
                         # Update product balance
